@@ -1,0 +1,10 @@
+# Never commit real credentials or generated configs
+.env
+wp-config.local.php
+
+# macOS noise
+.DS_Store
+
+# vim/editor swap files
+*.swp
+*.swo
