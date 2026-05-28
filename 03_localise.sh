@@ -129,6 +129,119 @@ echo "✓ URLs updated."
 echo ""
 
 # ---------------------------------------------------------------------------
+# 2b. Fix .htaccess RewriteBase for local subdirectory
+#     Production has RewriteBase / (domain root); locally the site lives
+#     under /borborigmi.org/ so rewrites must reflect that.
+# ---------------------------------------------------------------------------
+HTACCESS="$LOCAL_WP_ROOT/.htaccess"
+if [[ -f "$HTACCESS" ]]; then
+  # Extract subdirectory from LOCAL_URL (e.g. /borborigmi.org)
+  LOCAL_SUBDIR=$(echo "$LOCAL_URL" | sed 's|http://[^/]*||')
+  sed -i.bak \
+    -e "s|RewriteBase /[[:space:]]*$|RewriteBase ${LOCAL_SUBDIR}/|" \
+    -e "s|RewriteRule \. /index\.php|RewriteRule . ${LOCAL_SUBDIR}/index.php|" \
+    "$HTACCESS"
+  rm -f "${HTACCESS}.bak"
+  echo "▶ Patched .htaccess RewriteBase → ${LOCAL_SUBDIR}/"
+  echo ""
+fi
+
+# ---------------------------------------------------------------------------
+# 2c. Ensure MAMP Apache allows .htaccess overrides (AllowOverride All)
+#     Without this, mod_rewrite is silently ignored and pretty permalinks 404.
+#     This patch is idempotent — safe to run on every sync.
+# ---------------------------------------------------------------------------
+echo "▶ Checking MAMP Apache AllowOverride for $HOME/Sites..."
+
+HTTPD_CONF=""
+for candidate in \
+  "/Applications/MAMP/conf/apache/httpd.conf" \
+  "/Library/Application Support/appsolute/MAMP PRO/conf/httpd.conf"; do
+  if [[ -f "$candidate" ]]; then
+    HTTPD_CONF="$candidate"
+    break
+  fi
+done
+# Broader fallback
+if [[ -z "$HTTPD_CONF" ]]; then
+  HTTPD_CONF=$(find /Applications/MAMP -name "httpd.conf" 2>/dev/null | head -1 || true)
+fi
+
+if [[ -z "$HTTPD_CONF" ]]; then
+  echo "  ⚠ Could not locate MAMP httpd.conf — skipping Apache config check."
+  echo "    Run sync-local/fix_mamp_apache.sh manually to fix permalink 404s."
+else
+  echo "  Found: $HTTPD_CONF"
+  APACHE_CHANGED=false
+
+  # Enable mod_rewrite if commented out
+  if grep -q "#.*LoadModule rewrite_module" "$HTTPD_CONF" 2>/dev/null; then
+    cp "$HTTPD_CONF" "${HTTPD_CONF}.bak-$(date +%Y%m%d%H%M%S)"
+    sed -i '' 's/#\(.*LoadModule rewrite_module.*\)/\1/' "$HTTPD_CONF"
+    echo "  ✓ mod_rewrite enabled."
+    APACHE_CHANGED=true
+  fi
+
+  # Set AllowOverride All for Sites directory
+  if grep -q "Directory.*$HOME/Sites" "$HTTPD_CONF" 2>/dev/null; then
+    if ! grep -A10 "Directory.*$HOME/Sites" "$HTTPD_CONF" | grep -q "AllowOverride All"; then
+      cp "$HTTPD_CONF" "${HTTPD_CONF}.bak-$(date +%Y%m%d%H%M%S)" 2>/dev/null || true
+      python3 - "$HTTPD_CONF" "$HOME/Sites" <<'PYEOF'
+import sys, re
+conf_path, sites_dir = sys.argv[1], sys.argv[2]
+with open(conf_path, 'r') as f:
+    content = f.read()
+pattern = re.compile(
+    r'(<Directory\s+"?' + re.escape(sites_dir) + r'"?\s*>.*?</Directory>)',
+    re.DOTALL | re.IGNORECASE
+)
+def fix_block(m):
+    block = m.group(1)
+    block = re.sub(r'AllowOverride\s+\S+', 'AllowOverride All', block)
+    if 'AllowOverride' not in block:
+        block = block.replace('</Directory>', '    AllowOverride All\n</Directory>')
+    return block
+with open(conf_path, 'w') as f:
+    f.write(pattern.sub(fix_block, content))
+PYEOF
+      echo "  ✓ AllowOverride All set in existing Directory block."
+      APACHE_CHANGED=true
+    else
+      echo "  ✓ AllowOverride All already set."
+    fi
+  else
+    # No Directory block for Sites — append one
+    cp "$HTTPD_CONF" "${HTTPD_CONF}.bak-$(date +%Y%m%d%H%M%S)" 2>/dev/null || true
+    cat >> "$HTTPD_CONF" <<APACHE
+
+# Added by 03_localise.sh — required for WordPress pretty permalinks
+<Directory "$HOME/Sites">
+    Options Indexes FollowSymLinks MultiViews
+    AllowOverride All
+    Order allow,deny
+    Allow from all
+</Directory>
+APACHE
+    echo "  ✓ Added Directory block for $HOME/Sites with AllowOverride All."
+    APACHE_CHANGED=true
+  fi
+
+  # Restart Apache if config was changed
+  if [[ "$APACHE_CHANGED" == true ]]; then
+    echo "  Restarting MAMP Apache..."
+    if [[ -x "/Applications/MAMP/bin/stopApache.sh" && -x "/Applications/MAMP/bin/startApache.sh" ]]; then
+      /Applications/MAMP/bin/stopApache.sh 2>/dev/null || true
+      sleep 1
+      /Applications/MAMP/bin/startApache.sh 2>/dev/null || true
+      echo "  ✓ Apache restarted."
+    else
+      echo "  ⚠ Could not restart Apache automatically — please restart via MAMP GUI."
+    fi
+  fi
+fi
+echo ""
+
+# ---------------------------------------------------------------------------
 # 3. Deactivate server-only plugins (serialisation-safe via PHP)
 # ---------------------------------------------------------------------------
 echo "▶ Deactivating server-only plugins..."
