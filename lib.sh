@@ -10,6 +10,24 @@ ensure_mamp_mysql() {
   local timeout=90
   local elapsed=0
 
+  # Resolve the actual mysql binary: honour MYSQL_BIN from .env if it exists,
+  # otherwise search common MAMP locations (mysql80 → mysql57 → system mysql).
+  if [[ ! -x "$MYSQL_BIN" ]]; then
+    MYSQL_BIN=$(ls \
+      /Applications/MAMP/Library/bin/mysql80/bin/mysql \
+      /Applications/MAMP/Library/bin/mysql57/bin/mysql \
+      /Applications/MAMP/Library/bin/mysql \
+      2>/dev/null | head -1 || true)
+    if [[ -z "$MYSQL_BIN" ]]; then
+      MYSQL_BIN=$(command -v mysql 2>/dev/null || true)
+    fi
+    if [[ -z "$MYSQL_BIN" ]]; then
+      echo "✗ No mysql binary found. Set MYSQL_BIN in .env or install MAMP."
+      exit 1
+    fi
+    echo "  Auto-detected mysql: $MYSQL_BIN"
+  fi
+
   _mysql_ready() {
     "$MYSQL_BIN" \
       -h "$LOCAL_DB_HOST" \

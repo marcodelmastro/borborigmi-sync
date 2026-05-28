@@ -83,8 +83,9 @@ define( 'WP_DEBUG_LOG',      true );
 define( 'WP_DEBUG_DISPLAY',  false );
 @ini_set( 'display_errors', 0 );
 
-define( 'WP_HOME',    '$LOCAL_URL' );
-define( 'WP_SITEURL', '$LOCAL_URL' );
+// WP_HOME and WP_SITEURL are intentionally NOT defined here.
+// They are set correctly in the DB by the URL swap in this script,
+// and hardcoding them would override the /wordpress subdirectory in siteurl.
 
 // Secret keys — extracted at sync time from wp-config.php.prod-backup.
 // They are never stored in the repository.
