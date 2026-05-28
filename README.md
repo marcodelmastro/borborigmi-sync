@@ -62,11 +62,10 @@ The first file sync transfers everything to build a local baseline; subsequent r
 |---|---|
 | `01_sync_files.sh` | Mirrors `wp-content` from production via lftp, skipping all cache directories |
 | `02_import_db.sh` | Finds the newest `.tar.gz` in Dropbox, extracts the SQL dump (BSD-tar safe), drops and recreates the local DB, imports |
-| `03_localise.sh` | Deploys `wp-config.local.php`, swaps all URLs to localhost, deactivates server-only plugins via a serialisation-safe PHP helper, clears transients |
+| `03_localise.sh` | Generates `wp-config.php` on the fly (DB creds from `.env`, secret keys extracted at runtime from the production backup — never stored in git), swaps all URLs to localhost, deactivates server-only plugins via a serialisation-safe PHP helper, clears transients |
 | `sync_all.sh` | Orchestrates all three with optional `--skip-files` / `--skip-db` flags |
 | `lib.sh` | Shared helper — `ensure_mamp_mysql()` starts MAMP MySQL if not already running |
 | `deactivate_plugins.php` | PHP helper called by `03_localise.sh` — safely unserialises `active_plugins`, removes target plugins, reserialises |
-| `wp-config.local.php` | Local WP config template — deployed to `wordpress/wp-config.php` by `03_localise.sh` |
 
 ## Plugins deactivated locally
 
