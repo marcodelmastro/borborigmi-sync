@@ -67,18 +67,49 @@ The first file sync transfers everything to build a local baseline; subsequent r
 | `lib.sh` | Shared helper — `ensure_mamp_mysql()` starts MAMP MySQL if not already running |
 | `deactivate_plugins.php` | PHP helper called by `03_localise.sh` — safely unserialises `active_plugins`, removes target plugins, reserialises |
 
+## Pretty permalinks (one-time setup per machine)
+
+After the very first sync on a new machine, post/category URLs will return 404 until two manual steps are done. These are one-time and only needed once per machine.
+
+**Step 1 — Allow `.htaccess` overrides in MAMP (once per machine)**
+
+`03_localise.sh` attempts this automatically. If it succeeds you'll see:
+
+```
+✓ AllowOverride All set in existing Directory block.
+✓ Apache restarted.
+```
+
+If the script can't find or patch `httpd.conf`, run the standalone helper instead:
+
+```bash
+./sync-local/fix_mamp_apache.sh
+```
+
+If that also fails, manually open `/Applications/MAMP/conf/apache/httpd.conf`, find the `<Directory "/Users/YOUR_USER/Sites">` block, and change `AllowOverride None` to `AllowOverride All`. Then restart Apache from the MAMP GUI.
+
+**Step 2 — Regenerate permalink rules in WP admin (once after each fresh DB import)**
+
+Go to:
+```
+http://localhost:8888/borborigmi.org/wordpress/wp-admin/options-permalink.php
+```
+Log in and click **Save Changes** without changing anything. This rewrites the mod_rewrite rules for the local URL structure. Post and category links will work immediately after.
+
 ## Plugins deactivated locally
 
-Controlled by `PLUGINS_TO_DEACTIVATE` in `.env`:
+Controlled by `PLUGINS_TO_DEACTIVATE` in `.env`. `03_localise.sh` deactivates these on every sync so they never interfere with the local environment:
 
-| Plugin | Reason |
+| Plugin folder | Reason |
 |---|---|
 | `wp-super-cache` | Cache files are environment-specific; cleared locally anyway |
 | `really-simple-ssl` | Forces HTTPS redirects, breaks localhost |
 | `jetpack` | Makes external API calls; not useful locally |
-| `jetpack-boost` | Depends on Jetpack; generates its own cache |
+| `jetpack-boost` | Depends on Jetpack; its static CSS endpoint returns 503 locally |
+| `wordfence` | Security scanning not needed locally |
+| `wordfence-login-security` | Enforces 2FA on login — redundant and disruptive locally (note: this is a *separate* plugin from `wordfence` with its own folder name) |
 
-To re-enable any plugin just activate it in the local WP admin.
+To re-enable any plugin, just activate it in the local WP admin. It will be deactivated again on the next sync run.
 
 ## Credentials and security
 
