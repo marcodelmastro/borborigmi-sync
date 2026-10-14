@@ -24,7 +24,11 @@ mkdir -p "$LOCAL_WP_CONTENT"
 lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" <<EOF
 set ssl:verify-certificate no
 set ftp:passive-mode yes
+set ftp:use-mdtm yes
+set ftp:use-size yes
+set ftp:use-stat yes
 mirror \
+  --use-cache \
   --delete \
   --verbose=1 \
   --exclude-glob cache/ \
