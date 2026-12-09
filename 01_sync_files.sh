@@ -21,12 +21,15 @@ fi
 
 mkdir -p "$LOCAL_WP_CONTENT"
 
-lftp -u "$FTP_USER","$FTP_PASS" "$FTP_HOST" <<EOF
+# Log in from inside the command stream (stdin), not as lftp arguments:
+# arguments are visible to every process on the machine via `ps`.
+lftp <<EOF
 set ssl:verify-certificate no
 set ftp:passive-mode yes
 set ftp:use-mdtm yes
 set ftp:use-size yes
 set ftp:use-stat yes
+open -u "$FTP_USER","$FTP_PASS" "$FTP_HOST"
 mirror \
   --use-cache \
   --delete \
