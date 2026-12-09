@@ -60,7 +60,7 @@ The first file sync transfers everything to build a local baseline; subsequent r
 
 | Script | What it does |
 |---|---|
-| `01_sync_files.sh` | Mirrors `wp-content` from production via lftp, skipping all cache directories |
+| `01_sync_files.sh` | Mirrors `wp-content` from production via lftp, skipping cache directories and BackWPup archives |
 | `02_import_db.sh` | Finds the newest `.tar.gz` in Dropbox, extracts the SQL dump (BSD-tar safe), drops and recreates the local DB, imports |
 | `03_localise.sh` | Generates `wp-config.php` on the fly (DB creds from `.env`, secret keys extracted at runtime from the production backup — never stored in git), swaps all URLs to localhost, deactivates server-only plugins via a serialisation-safe PHP helper, clears transients |
 | `sync_all.sh` | Orchestrates all three with optional `--skip-files` / `--skip-db` flags |

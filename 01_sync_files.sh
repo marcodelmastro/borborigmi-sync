@@ -36,6 +36,8 @@ mirror \
   --exclude-glob ql-cache/ \
   --exclude-glob upgrade/ \
   --exclude-glob upgrade-temp-backup/ \
+  --exclude-glob uploads/backwpup/ \
+  --exclude-glob "uploads/backwpup-*/" \
   "$FTP_REMOTE_PATH" "$LOCAL_WP_CONTENT"
 bye
 EOF
